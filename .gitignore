@@ -9,3 +9,6 @@ build/
 .env
 .pytest_cache/
 *.pdf
+
+# Vault project card — internal, not for the public repo
+CONTEXT.md
