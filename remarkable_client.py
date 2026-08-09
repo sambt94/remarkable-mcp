@@ -54,7 +54,9 @@ class RemarkableClient:
             "cache_path": str(self.base_path),
             "cache_exists": cache_exists,
             "document_count": doc_count,
-            "rmc_available": shutil.which("rmc") is not None,
+            # Same resolver the render path uses, so status cannot claim rmc is
+            # available while rendering fails to find it.
+            "rmc_available": _resolve_rmc() is not None,
             "cairo_available": self._check_cairo(),
         }
 
@@ -275,13 +277,32 @@ class RemarkableClient:
         """Render a single .rm file to PDF bytes via rmc → SVG → cairosvg."""
         import tempfile
 
+        rmc = _resolve_rmc()
+        if rmc is None:
+            raise RuntimeError(
+                "rmc executable not found. Expected it beside the running "
+                f"interpreter ({Path(sys.executable).parent}) or on PATH."
+            )
+
         with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as tmp:
             svg_path = tmp.name
 
         try:
-            _run_rmc(["rmc", str(rm_path), "-o", svg_path], capture_output=True, text=True)
-            if not Path(svg_path).exists() or Path(svg_path).stat().st_size == 0:
-                raise RuntimeError(f"rmc produced no output for {rm_path}")
+            result = _run_rmc(
+                [rmc, str(rm_path), "-o", svg_path], capture_output=True, text=True
+            )
+            # Report why rmc failed. Reducing every failure to "no output" hides
+            # permission errors and parse errors behind the same message.
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "").strip()
+                raise RuntimeError(
+                    f"rmc failed (exit {result.returncode}) on {rm_path.name}: "
+                    f"{detail or 'no error output'}"
+                )
+            if Path(svg_path).stat().st_size == 0:
+                raise RuntimeError(
+                    f"rmc exited 0 but wrote an empty SVG for {rm_path.name}"
+                )
             return _svg_to_pdf_bytes(url=svg_path)
         finally:
             if Path(svg_path).exists():
@@ -302,6 +323,20 @@ class RemarkableClient:
 # ------------------------------------------------------------------
 # Module-level functions (patchable in tests)
 # ------------------------------------------------------------------
+
+def _resolve_rmc() -> str | None:
+    """Absolute path to the rmc executable, or None if it cannot be found.
+
+    Prefers the binary installed beside the running interpreter, because rmc is
+    a dependency of this project's own virtualenv. Invoking a bare "rmc" relies
+    on that venv's bin directory being on PATH, which does not hold for every
+    way this server gets launched.
+    """
+    candidate = Path(sys.executable).parent / "rmc"
+    if candidate.exists():
+        return str(candidate)
+    return shutil.which("rmc")
+
 
 def _run_rmc(args, **kwargs):
     """Run the rmc subprocess. Extracted for test patching."""
