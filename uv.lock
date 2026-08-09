@@ -1249,7 +1249,7 @@ dependencies = [
     { name = "rmc" },
 ]
 
-[package.optional-dependencies]
+[package.dev-dependencies]
 dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -1260,11 +1260,14 @@ requires-dist = [
     { name = "cairosvg", specifier = ">=2.8.2" },
     { name = "fastmcp", specifier = ">=2.0" },
     { name = "pypdf", specifier = ">=6.7.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24" },
     { name = "rmc", specifier = ">=0.3.0" },
 ]
-provides-extras = ["dev"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "pytest-asyncio", specifier = ">=0.24" },
+]
 
 [[package]]
 name = "rich"

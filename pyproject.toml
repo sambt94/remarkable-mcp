@@ -11,7 +11,11 @@ dependencies = [
     "rmc>=0.3.0",
 ]
 
-[project.optional-dependencies]
+# A dependency group rather than an optional-dependencies extra, because
+# `uv sync` installs the dev group by default. As an extra it needed
+# `uv sync --extra dev`, so the documented `uv sync` then `uv run pytest`
+# failed on a fresh clone.
+[dependency-groups]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
